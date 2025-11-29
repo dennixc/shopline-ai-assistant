@@ -4,7 +4,7 @@ const { OpenAI } = require("openai");
 const ALLOWED_ORIGINS = [
   "https://www.dhw.hk",
   "https://dhw.hk",
-  "https://digitalhouse.shoplineapp.com"
+  "https://dhw1.shoplineapp.com"
 ];
 
 // 檢查來源是否在白名單中
