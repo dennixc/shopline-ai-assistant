@@ -1,0 +1,21 @@
+{
+  "name": "shopline-ai-assistant",
+  "version": "1.0.0",
+  "description": "AI 產品助手 for Shopline - Digital House W",
+  "scripts": {
+    "dev": "vercel dev",
+    "build": "echo 'No build step required'",
+    "start": "vercel dev"
+  },
+  "dependencies": {
+    "openai": "^4.104.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "main": "index.js",
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs"
+}
