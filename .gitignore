@@ -1,28 +1,35 @@
 # Dependencies
 node_modules/
 
+# Environment variables - 重要！保護 API 密鑰
 .env
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
 
+# Vercel
 .vercel
 
+# IDE
 .vscode/
 .idea/
 *.swp
 *.swo
 
+# OS
 .DS_Store
 Thumbs.db
 
+# Logs
 *.log
 npm-debug.log*
 
+# Build
 dist/
 build/
 
+# API Keys - 絕對不要提交
 **/api-keys.txt
 **/secrets.txt
 *.pem

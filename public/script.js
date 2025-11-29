@@ -1,203 +1,286 @@
 (function() {
   'use strict';
 
-  // API 配置 - 部署後更改為你的 Vercel URL
-  const API_URL = window.DHW_AI_CONFIG?.apiUrl || '/api/chat';
+  // ========================================
+  // Configuration
+  // ========================================
+  const API_URL = '/api/chat';
   
-  // DOM 元素
-  const chatToggle = document.getElementById('chat-toggle');
-  const chatContainer = document.getElementById('chat-container');
-  const chatMinimize = document.getElementById('chat-minimize');
-  const chatMessages = document.getElementById('chat-messages');
-  const chatForm = document.getElementById('chat-form');
-  const chatInput = document.getElementById('chat-input');
-  const sendBtn = document.getElementById('send-btn');
-  const pageContextDisplay = document.getElementById('page-context-display');
+  // ========================================
+  // DOM Elements
+  // ========================================
+  const elements = {
+    sidebar: document.getElementById('sidebar'),
+    sidebarToggle: document.getElementById('sidebar-toggle'),
+    menuToggle: document.getElementById('menu-toggle'),
+    chatForm: document.getElementById('chat-form'),
+    chatInput: document.getElementById('chat-input'),
+    sendBtn: document.getElementById('send-btn'),
+    messagesContainer: document.getElementById('messages-container'),
+    messagesList: document.getElementById('messages-list'),
+    welcomeScreen: document.getElementById('welcome-screen'),
+    productDetails: document.getElementById('product-details'),
+    clearChat: document.getElementById('clear-chat')
+  };
 
-  // 狀態
-  let isOpen = false;
-  let isLoading = false;
-  let pageContext = '';
+  // ========================================
+  // State
+  // ========================================
+  let state = {
+    isLoading: false,
+    pageContext: '',
+    conversationHistory: []
+  };
 
-  // 初始化
+  // ========================================
+  // Initialize
+  // ========================================
   function init() {
     extractPageContext();
     bindEvents();
+    autoResizeTextarea();
+    
+    // 檢查是否有傳入的產品資訊（iframe 模式）
+    window.addEventListener('message', handleParentMessage);
+    
+    // 請求父頁面發送產品資訊
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'AI_ASSISTANT_READY' }, '*');
+    }
   }
 
-  // 綁定事件
+  // ========================================
+  // Event Bindings
+  // ========================================
   function bindEvents() {
-    chatToggle.addEventListener('click', toggleChat);
-    chatMinimize.addEventListener('click', toggleChat);
-    chatForm.addEventListener('submit', handleSubmit);
+    // Sidebar toggle (mobile)
+    elements.menuToggle.addEventListener('click', toggleSidebar);
+    elements.sidebarToggle.addEventListener('click', toggleSidebar);
     
-    // 按 Escape 關閉
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && isOpen) {
-        toggleChat();
+    // Form submission
+    elements.chatForm.addEventListener('submit', handleSubmit);
+    
+    // Input changes
+    elements.chatInput.addEventListener('input', handleInputChange);
+    
+    // Enter to send
+    elements.chatInput.addEventListener('keydown', handleKeydown);
+    
+    // Quick action buttons
+    document.querySelectorAll('.quick-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sendMessage(btn.dataset.question);
+      });
+    });
+    
+    // Welcome suggestions
+    document.querySelectorAll('.suggestion-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        sendMessage(btn.dataset.question);
+      });
+    });
+    
+    // Clear chat
+    elements.clearChat.addEventListener('click', clearChat);
+    
+    // Close sidebar on overlay click (mobile)
+    document.addEventListener('click', (e) => {
+      if (e.target.classList.contains('sidebar-overlay')) {
+        toggleSidebar();
       }
     });
   }
 
-  // 切換聊天視窗
-  function toggleChat() {
-    isOpen = !isOpen;
-    chatContainer.classList.toggle('active', isOpen);
-    chatToggle.classList.toggle('active', isOpen);
+  // ========================================
+  // Sidebar
+  // ========================================
+  function toggleSidebar() {
+    elements.sidebar.classList.toggle('open');
     
-    if (isOpen) {
-      setTimeout(() => chatInput.focus(), 300);
+    // Handle overlay
+    let overlay = document.querySelector('.sidebar-overlay');
+    if (elements.sidebar.classList.contains('open')) {
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.className = 'sidebar-overlay active';
+        document.body.appendChild(overlay);
+      } else {
+        overlay.classList.add('active');
+      }
+    } else if (overlay) {
+      overlay.classList.remove('active');
     }
   }
 
-  // 提取頁面產品資訊
+  // ========================================
+  // Page Context Extraction
+  // ========================================
   function extractPageContext() {
+    // 嘗試從 URL 參數獲取
+    const urlParams = new URLSearchParams(window.location.search);
+    const productParam = urlParams.get('product');
+    
+    if (productParam) {
+      try {
+        const productData = JSON.parse(decodeURIComponent(productParam));
+        setProductContext(productData);
+        return;
+      } catch (e) {
+        console.warn('無法解析產品參數');
+      }
+    }
+
+    // 嘗試從頁面提取（當直接嵌入時）
     const contextData = {
-      url: window.location.href,
       title: '',
       price: '',
       originalPrice: '',
       description: '',
-      specs: [],
-      brand: '',
-      category: ''
+      url: window.location.href
     };
 
-    try {
-      // Shopline 產品頁面選擇器
-      const selectors = {
-        title: [
-          '.product-title',
-          '.product__title',
-          'h1.title',
-          '[data-product-title]',
-          '.product-name',
-          'h1'
-        ],
-        price: [
-          '.product-price .price',
-          '.product__price',
-          '[data-product-price]',
-          '.current-price',
-          '.sale-price'
-        ],
-        originalPrice: [
-          '.product-price .original-price',
-          '.compare-price',
-          '[data-compare-price]',
-          '.was-price'
-        ],
-        description: [
-          '.product-description',
-          '.product__description',
-          '[data-product-description]',
-          '.description-content'
-        ]
-      };
+    const selectors = {
+      title: ['.product-title', '.product__title', 'h1.title', 'h1'],
+      price: ['.product-price .price', '.product__price', '.current-price'],
+      originalPrice: ['.product-price .original-price', '.compare-price'],
+      description: ['.product-description', '.product__description']
+    };
 
-      // 提取標題
-      for (const selector of selectors.title) {
+    for (const [key, selectorList] of Object.entries(selectors)) {
+      for (const selector of selectorList) {
         const el = document.querySelector(selector);
         if (el && el.textContent.trim()) {
-          contextData.title = el.textContent.trim();
+          contextData[key] = el.textContent.trim();
           break;
         }
       }
+    }
 
-      // 提取價格
-      for (const selector of selectors.price) {
-        const el = document.querySelector(selector);
-        if (el && el.textContent.trim()) {
-          contextData.price = el.textContent.trim();
-          break;
-        }
-      }
-
-      // 提取原價
-      for (const selector of selectors.originalPrice) {
-        const el = document.querySelector(selector);
-        if (el && el.textContent.trim()) {
-          contextData.originalPrice = el.textContent.trim();
-          break;
-        }
-      }
-
-      // 提取描述
-      for (const selector of selectors.description) {
-        const el = document.querySelector(selector);
-        if (el && el.textContent.trim()) {
-          contextData.description = el.textContent.trim().substring(0, 500);
-          break;
-        }
-      }
-
-      // 提取規格（如果有表格）
-      const specRows = document.querySelectorAll('.product-specs tr, .specifications tr');
-      specRows.forEach(row => {
-        const cells = row.querySelectorAll('td, th');
-        if (cells.length >= 2) {
-          contextData.specs.push(`${cells[0].textContent.trim()}: ${cells[1].textContent.trim()}`);
-        }
-      });
-
-      // 建立上下文字串
-      const parts = [];
-      if (contextData.title) parts.push(`產品名稱: ${contextData.title}`);
-      if (contextData.price) parts.push(`售價: ${contextData.price}`);
-      if (contextData.originalPrice) parts.push(`原價: ${contextData.originalPrice}`);
-      if (contextData.description) parts.push(`描述: ${contextData.description}`);
-      if (contextData.specs.length > 0) parts.push(`規格:\n${contextData.specs.join('\n')}`);
-      parts.push(`頁面網址: ${contextData.url}`);
-
-      pageContext = parts.join('\n\n');
-
-      // 顯示已讀取的頁面資訊
-      if (contextData.title) {
-        pageContextDisplay.textContent = `📄 已讀取: ${contextData.title}`;
-        pageContextDisplay.classList.add('active');
-      }
-
-    } catch (error) {
-      console.warn('無法提取頁面資訊:', error);
-      pageContext = `頁面網址: ${window.location.href}`;
+    if (contextData.title) {
+      setProductContext(contextData);
+    } else {
+      elements.productDetails.innerHTML = '<p class="placeholder">未偵測到產品資訊</p>';
+      state.pageContext = '未提供產品資訊';
     }
   }
 
-  // 處理表單提交
+  // ========================================
+  // Set Product Context
+  // ========================================
+  function setProductContext(data) {
+    const parts = [];
+    let html = '';
+
+    if (data.title) {
+      parts.push(`產品名稱: ${data.title}`);
+      html += `<div class="product-title">${data.title}</div>`;
+    }
+    
+    if (data.price) {
+      parts.push(`售價: ${data.price}`);
+      html += `<div class="product-price">${data.price}</div>`;
+    }
+    
+    if (data.originalPrice) {
+      parts.push(`原價: ${data.originalPrice}`);
+      html += `<div class="product-original-price">${data.originalPrice}</div>`;
+    }
+    
+    if (data.description) {
+      const shortDesc = data.description.substring(0, 200);
+      parts.push(`描述: ${shortDesc}`);
+    }
+    
+    if (data.url) {
+      parts.push(`網址: ${data.url}`);
+    }
+
+    state.pageContext = parts.join('\n\n');
+    elements.productDetails.innerHTML = html || '<p class="placeholder">未偵測到產品資訊</p>';
+  }
+
+  // ========================================
+  // Handle Parent Message (iframe mode)
+  // ========================================
+  function handleParentMessage(event) {
+    if (event.data && event.data.type === 'PRODUCT_INFO') {
+      setProductContext(event.data.product);
+    }
+  }
+
+  // ========================================
+  // Input Handling
+  // ========================================
+  function handleInputChange() {
+    elements.sendBtn.disabled = !elements.chatInput.value.trim();
+    autoResizeTextarea();
+  }
+
+  function handleKeydown(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      if (elements.chatInput.value.trim() && !state.isLoading) {
+        elements.chatForm.dispatchEvent(new Event('submit'));
+      }
+    }
+  }
+
+  function autoResizeTextarea() {
+    const textarea = elements.chatInput;
+    textarea.style.height = 'auto';
+    textarea.style.height = Math.min(textarea.scrollHeight, 150) + 'px';
+  }
+
+  // ========================================
+  // Form Submit
+  // ========================================
   async function handleSubmit(e) {
     e.preventDefault();
+    const message = elements.chatInput.value.trim();
+    if (!message || state.isLoading) return;
     
-    const message = chatInput.value.trim();
-    if (!message || isLoading) return;
+    sendMessage(message);
+  }
 
-    // 添加用戶訊息
+  // ========================================
+  // Send Message
+  // ========================================
+  async function sendMessage(message) {
+    if (state.isLoading) return;
+
+    // Hide welcome screen
+    elements.welcomeScreen.classList.add('hidden');
+
+    // Add user message
     addMessage(message, 'user');
-    chatInput.value = '';
-    
-    // 顯示載入動畫
-    isLoading = true;
-    sendBtn.disabled = true;
+    state.conversationHistory.push({ role: 'user', content: message });
+
+    // Clear input
+    elements.chatInput.value = '';
+    elements.sendBtn.disabled = true;
+    autoResizeTextarea();
+
+    // Show typing indicator
+    state.isLoading = true;
     const typingEl = showTypingIndicator();
 
     try {
       const response = await fetch(API_URL, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: message,
-          pageContext: pageContext
+          pageContext: state.pageContext,
+          conversationHistory: state.conversationHistory.slice(-10)
         })
       });
 
       const data = await response.json();
-
-      // 移除載入動畫
       typingEl.remove();
 
       if (data.success && data.reply) {
         addMessage(data.reply, 'bot');
+        state.conversationHistory.push({ role: 'assistant', content: data.reply });
       } else {
         addMessage(data.error || '抱歉，發生了錯誤，請稍後再試。', 'bot', true);
       }
@@ -207,57 +290,98 @@
       typingEl.remove();
       addMessage('網絡連接失敗，請檢查網絡後再試。', 'bot', true);
     } finally {
-      isLoading = false;
-      sendBtn.disabled = false;
-      chatInput.focus();
+      state.isLoading = false;
+      elements.chatInput.focus();
     }
   }
 
-  // 添加訊息到聊天視窗
+  // ========================================
+  // Add Message to UI
+  // ========================================
   function addMessage(content, type, isError = false) {
     const messageEl = document.createElement('div');
     messageEl.className = `message ${type}-message${isError ? ' error-message' : ''}`;
-    
-    const contentEl = document.createElement('div');
-    contentEl.className = 'message-content';
-    contentEl.textContent = content;
-    
-    messageEl.appendChild(contentEl);
-    chatMessages.appendChild(messageEl);
-    
-    // 滾動到底部
+
+    const avatar = type === 'user' ? '👤' : '🤖';
+    const role = type === 'user' ? '你' : 'AI 產品專家';
+
+    messageEl.innerHTML = `
+      <div class="message-avatar">${avatar}</div>
+      <div class="message-content">
+        <div class="message-role">${role}</div>
+        <div class="message-text">${formatMessage(content)}</div>
+      </div>
+    `;
+
+    elements.messagesList.appendChild(messageEl);
     scrollToBottom();
   }
 
-  // 顯示輸入中動畫
+  // ========================================
+  // Format Message
+  // ========================================
+  function formatMessage(text) {
+    // 基本格式化：換行轉換、連結識別
+    return text
+      .replace(/\n/g, '<br>')
+      .replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  }
+
+  // ========================================
+  // Typing Indicator
+  // ========================================
   function showTypingIndicator() {
     const typingEl = document.createElement('div');
-    typingEl.className = 'typing-indicator';
-    typingEl.innerHTML = '<span></span><span></span><span></span>';
-    chatMessages.appendChild(typingEl);
+    typingEl.className = 'message typing-message bot-message';
+    typingEl.innerHTML = `
+      <div class="message-avatar">🤖</div>
+      <div class="message-content">
+        <div class="message-role">AI 產品專家</div>
+        <div class="typing-indicator">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+      </div>
+    `;
+    elements.messagesList.appendChild(typingEl);
     scrollToBottom();
     return typingEl;
   }
 
-  // 滾動到底部
+  // ========================================
+  // Scroll to Bottom
+  // ========================================
   function scrollToBottom() {
     requestAnimationFrame(() => {
-      chatMessages.scrollTop = chatMessages.scrollHeight;
+      elements.messagesContainer.scrollTop = elements.messagesContainer.scrollHeight;
     });
   }
 
-  // 頁面載入完成後初始化
+  // ========================================
+  // Clear Chat
+  // ========================================
+  function clearChat() {
+    elements.messagesList.innerHTML = '';
+    elements.welcomeScreen.classList.remove('hidden');
+    state.conversationHistory = [];
+    elements.chatInput.focus();
+  }
+
+  // ========================================
+  // Start App
+  // ========================================
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {
     init();
   }
 
-  // 暴露全局配置（供嵌入使用）
-  window.DHW_AI_Assistant = {
-    open: () => { if (!isOpen) toggleChat(); },
-    close: () => { if (isOpen) toggleChat(); },
-    toggle: toggleChat
+  // Expose API for external control
+  window.DHW_AI = {
+    sendMessage,
+    clearChat,
+    setProductContext
   };
 
 })();

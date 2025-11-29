@@ -3,68 +3,133 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>AI 產品助手 - Digital House W</title>
+  <title>AI 產品專家 - Digital House W 數碼屋</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
 </head>
 <body>
-  <!-- 聊天按鈕 -->
-  <button id="chat-toggle" class="chat-toggle" aria-label="開啟 AI 助手">
-    <svg class="icon-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-    </svg>
-    <svg class="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <line x1="18" y1="6" x2="6" y2="18"></line>
-      <line x1="6" y1="6" x2="18" y2="18"></line>
-    </svg>
-  </button>
-
-  <!-- 聊天視窗 -->
-  <div id="chat-container" class="chat-container">
-    <div class="chat-header">
-      <div class="header-info">
-        <div class="bot-avatar">🤖</div>
-        <div class="header-text">
-          <h1>AI 產品專家</h1>
-          <span class="status">Digital House W 數碼屋</span>
+  <div class="app-container">
+    
+    <!-- 側邊欄 - 產品資訊 -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">
+          <span class="logo-icon">🏠</span>
+          <span class="logo-text">Digital House W</span>
+        </div>
+        <button id="sidebar-toggle" class="sidebar-toggle" aria-label="關閉側邊欄">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      
+      <div class="sidebar-content">
+        <div class="product-info" id="product-info">
+          <h3>📄 頁面產品資訊</h3>
+          <div id="product-details" class="product-details">
+            <p class="placeholder">正在讀取頁面資訊...</p>
+          </div>
+        </div>
+        
+        <div class="quick-actions">
+          <h3>💡 快速問題</h3>
+          <div class="action-buttons">
+            <button class="quick-btn" data-question="這個產品有什麼特點？">產品特點</button>
+            <button class="quick-btn" data-question="這個產品適合什麼用途？">適用場景</button>
+            <button class="quick-btn" data-question="與其他產品比較有什麼優勢？">產品優勢</button>
+            <button class="quick-btn" data-question="有什麼安裝或設定建議？">安裝建議</button>
+          </div>
         </div>
       </div>
-      <button id="chat-minimize" class="minimize-btn" aria-label="最小化">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="5" y1="12" x2="19" y2="12"></line>
-        </svg>
-      </button>
-    </div>
+      
+      <div class="sidebar-footer">
+        <button id="clear-chat" class="clear-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+          </svg>
+          清除對話
+        </button>
+      </div>
+    </aside>
 
-    <div id="chat-messages" class="chat-messages">
-      <div class="message bot-message">
-        <div class="message-content">
-          👋 你好！我是 Digital House W 的 AI 產品專家。
-          <br><br>
-          我可以幫你了解頁面上的產品資訊，或回答任何網絡設備和電腦相關的問題。
-          <br><br>
-          有什麼可以幫到你？
+    <!-- 主要對話區域 -->
+    <main class="main-content">
+      
+      <!-- 頂部導航 -->
+      <header class="top-header">
+        <button id="menu-toggle" class="menu-toggle" aria-label="開啟選單">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+        <h1 class="header-title">
+          <span class="bot-emoji">🤖</span>
+          AI 產品專家
+        </h1>
+        <div class="header-spacer"></div>
+      </header>
+
+      <!-- 對話訊息區域 -->
+      <div id="chat-area" class="chat-area">
+        <div id="messages-container" class="messages-container">
+          
+          <!-- 歡迎訊息 -->
+          <div class="welcome-screen" id="welcome-screen">
+            <div class="welcome-icon">🤖</div>
+            <h2>你好！我是 AI 產品專家</h2>
+            <p>我可以幫你了解 Digital House W 的產品資訊，<br>或回答任何網絡設備和電腦相關的問題。</p>
+            
+            <div class="welcome-suggestions">
+              <button class="suggestion-btn" data-question="WiFi 7 和 WiFi 6 有什麼分別？">
+                📶 WiFi 7 vs WiFi 6
+              </button>
+              <button class="suggestion-btn" data-question="Mesh Router 適合什麼家居環境？">
+                🏠 Mesh Router 選購
+              </button>
+              <button class="suggestion-btn" data-question="Router 有什麼安全設定建議？">
+                🔒 路由器安全設定
+              </button>
+              <button class="suggestion-btn" data-question="如何選擇適合的網絡交換器？">
+                🔌 網絡交換器選擇
+              </button>
+            </div>
+          </div>
+
+          <!-- 訊息列表 -->
+          <div id="messages-list" class="messages-list"></div>
+          
         </div>
       </div>
-    </div>
 
-    <div id="page-context-display" class="page-context"></div>
+      <!-- 輸入區域 -->
+      <div class="input-area">
+        <form id="chat-form" class="input-container">
+          <div class="input-wrapper">
+            <textarea 
+              id="chat-input" 
+              class="chat-input" 
+              placeholder="輸入你的問題..."
+              rows="1"
+              required
+            ></textarea>
+            <button type="submit" id="send-btn" class="send-btn" aria-label="發送" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+              </svg>
+            </button>
+          </div>
+          <p class="input-hint">按 Enter 發送，Shift + Enter 換行</p>
+        </form>
+      </div>
 
-    <form id="chat-form" class="chat-input-container">
-      <input 
-        type="text" 
-        id="chat-input" 
-        class="chat-input" 
-        placeholder="輸入你的問題..." 
-        autocomplete="off"
-        required
-      >
-      <button type="submit" id="send-btn" class="send-btn" aria-label="發送">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="22" y1="2" x2="11" y2="13"></line>
-          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-        </svg>
-      </button>
-    </form>
+    </main>
+
   </div>
 
   <script src="script.js"></script>
